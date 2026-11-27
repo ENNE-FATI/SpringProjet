@@ -1,0 +1,3 @@
+db.url=jdbc:mysql://localhost:3306/projetApplicationAgile?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+db.username=root
+db.password=METTRE_VOTRE_MOT_DE_PASSE_ICI
