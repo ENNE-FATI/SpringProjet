@@ -1,60 +1,47 @@
 package ma.gestion.gestionagile.service;
 
-import ma.gestion.gestionagile.dto.ProductBacklogRequest;
-import ma.gestion.gestionagile.dto.ProductBacklogResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
+import ma.gestion.gestionagile.dto.ProductBacklogDto;
+import ma.gestion.gestionagile.entity.Epic;
 import ma.gestion.gestionagile.entity.ProductBacklog;
+import ma.gestion.gestionagile.entity.Projet;
 import ma.gestion.gestionagile.mapper.Mapper;
 import ma.gestion.gestionagile.repository.EpicRepository;
 import ma.gestion.gestionagile.repository.ProductBacklogRepository;
-import ma.gestion.gestionagile.repository.UserStoryRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
-import java.util.List;
+import ma.gestion.gestionagile.repository.ProjetRepository;
 
 @Service
+@RequiredArgsConstructor
 public class ProductBacklogService {
 
-    private final ProductBacklogRepository backlogRepo;
-    private final EpicRepository epicRepo;
-    private final UserStoryRepository storyRepo;
+    private final ProductBacklogRepository productBacklogRepository;
+    private final EpicRepository epicRepository;
+    private final ProjetRepository projetRepository;
+    private final Mapper mapper;
 
-    public ProductBacklogService(ProductBacklogRepository backlogRepo,
-                                 EpicRepository epicRepo,
-                                 UserStoryRepository storyRepo) {
-        this.backlogRepo = backlogRepo;
-        this.epicRepo = epicRepo;
-        this.storyRepo = storyRepo;
-    }
-
-    public ProductBacklogResponse create(ProductBacklogRequest req) {
-        ProductBacklog b = new ProductBacklog();
-        b.setNom(req.nom());
-        return Mapper.toResponse(backlogRepo.save(b));
-    }
-
-    public List<ProductBacklogResponse> findAll() {
-        return backlogRepo.findAll().stream().map(Mapper::toResponse).toList();
-    }
-
-    public ProductBacklogResponse findById(Long id) {
-        return Mapper.toResponse(getEntity(id));
-    }
-
-    public ProductBacklog getEntity(Long id) {
-        return backlogRepo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Product Backlog introuvable : " + id));
-    }
-
-    // Supprime d'abord les stories, puis les epics, puis le backlog (clÃ©s Ã©trangÃ¨res)
+    // Règle métier : tout Product Backlog est créé avec son Epic par défaut
     @Transactional
-    public void delete(Long id) {
-        getEntity(id);
-        storyRepo.deleteByProductBacklogId(id);
-        epicRepo.deleteByProductBacklogId(id);
-        backlogRepo.deleteById(id);
+    public ProductBacklogDto creer(ProductBacklogDto dto) {
+        Projet projet = projetRepository.findById(dto.getProjetId()).orElseThrow();
+        ProductBacklog backlog = productBacklogRepository.save(mapper.toBacklog(dto, projet));
+
+        epicRepository.save(Epic.builder()
+                .titre("Epic par défaut")
+                .description("Reçoit les User Stories sans Epic")
+                .parDefaut(true)
+                .productBacklog(backlog)
+                .build());
+
+        return mapper.toBacklogDto(backlog);
+    }
+
+    @Transactional(readOnly = true)
+    public ProductBacklogDto trouverParProjet(Long projetId) {
+        return productBacklogRepository.findByProjetId(projetId)
+                .map(mapper::toBacklogDto)
+                .orElseThrow();
     }
 }

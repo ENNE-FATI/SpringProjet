@@ -1,58 +1,39 @@
 package ma.gestion.gestionagile.entity;
 
+import ma.gestion.gestionagile.enums.MoSCoW;
+import ma.gestion.gestionagile.enums.Statut;
+
 import jakarta.persistence.*;
-import ma.gestion.gestionagile.enums.Priorite;
-import ma.gestion.gestionagile.enums.StatutUserStory;
+import lombok.*;
 
 @Entity
-@Table(name = "user_story")
+@Getter
+@Setter
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class UserStory {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
     private String titre;
-
-    @Column(length = 1000)
     private String description;
-
-    @Column(length = 1000)
     private String criteresAcceptation;
+    private Integer storyPoints;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private Priorite priorite;
+    private MoSCoW priorite;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private StatutUserStory statut = StatutUserStory.TO_DO;
+    private Statut statut;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "product_backlog_id")
-    private ProductBacklog productBacklog;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "epic_id")
+    // Jamais nul : Epic choisi, sinon Epic par défaut
+    @ManyToOne(optional = false)
     private Epic epic;
 
-    public UserStory() {}
-
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-    public String getTitre() { return titre; }
-    public void setTitre(String titre) { this.titre = titre; }
-    public String getDescription() { return description; }
-    public void setDescription(String description) { this.description = description; }
-    public String getCriteresAcceptation() { return criteresAcceptation; }
-    public void setCriteresAcceptation(String c) { this.criteresAcceptation = c; }
-    public Priorite getPriorite() { return priorite; }
-    public void setPriorite(Priorite priorite) { this.priorite = priorite; }
-    public StatutUserStory getStatut() { return statut; }
-    public void setStatut(StatutUserStory statut) { this.statut = statut; }
-    public ProductBacklog getProductBacklog() { return productBacklog; }
-    public void setProductBacklog(ProductBacklog productBacklog) { this.productBacklog = productBacklog; }
-    public Epic getEpic() { return epic; }
-    public void setEpic(Epic epic) { this.epic = epic; }
+    // Nul tant que la User Story n'est pas dans un sprint
+    @ManyToOne
+    private SprintBacklog sprintBacklog;
 }

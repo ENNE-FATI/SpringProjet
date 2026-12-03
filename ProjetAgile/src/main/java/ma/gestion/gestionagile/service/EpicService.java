@@ -1,62 +1,68 @@
 package ma.gestion.gestionagile.service;
 
-import ma.gestion.gestionagile.dto.EpicRequest;
-import ma.gestion.gestionagile.dto.EpicResponse;
-import ma.gestion.gestionagile.entity.Epic;
-import ma.gestion.gestionagile.entity.ProductBacklog;
-import ma.gestion.gestionagile.mapper.Mapper;
-import ma.gestion.gestionagile.repository.EpicRepository;
-import ma.gestion.gestionagile.repository.UserStoryRepository;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-
 import java.util.List;
 
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import lombok.RequiredArgsConstructor;
+import ma.gestion.gestionagile.dto.EpicDto;
+import ma.gestion.gestionagile.entity.Epic;
+import ma.gestion.gestionagile.entity.ProductBacklog;
+import ma.gestion.gestionagile.entity.UserStory;
+import ma.gestion.gestionagile.mapper.Mapper;
+import ma.gestion.gestionagile.repository.EpicRepository;
+import ma.gestion.gestionagile.repository.ProductBacklogRepository;
+import ma.gestion.gestionagile.repository.UserStoryRepository;
+
 @Service
+@RequiredArgsConstructor
 public class EpicService {
 
-    private final EpicRepository epicRepo;
-    private final UserStoryRepository storyRepo;
-    private final ProductBacklogService backlogService;
-
-    public EpicService(EpicRepository epicRepo,
-                       UserStoryRepository storyRepo,
-                       ProductBacklogService backlogService) {
-        this.epicRepo = epicRepo;
-        this.storyRepo = storyRepo;
-        this.backlogService = backlogService;
-    }
+    private final EpicRepository epicRepository;
+    private final ProductBacklogRepository productBacklogRepository;
+    private final UserStoryRepository userStoryRepository;
+    private final Mapper mapper;
 
     @Transactional
-    public EpicResponse create(EpicRequest req) {
-        ProductBacklog backlog = backlogService.getEntity(req.productBacklogId());
-        Epic e = new Epic();
-        e.setTitre(req.titre());
-        e.setDescription(req.description());
-        e.setProductBacklog(backlog);
-        return Mapper.toResponse(epicRepo.save(e));
+    public EpicDto creer(EpicDto dto) {
+        ProductBacklog backlog = productBacklogRepository.findById(dto.getProductBacklogId()).orElseThrow();
+        return mapper.toEpicDto(epicRepository.save(mapper.toEpic(dto, backlog)));
     }
 
     @Transactional(readOnly = true)
-    public List<EpicResponse> find(Long productBacklogId) {
-        List<Epic> epics = (productBacklogId == null)
-                ? epicRepo.findAll()
-                : epicRepo.findByProductBacklogId(productBacklogId);
-        return epics.stream().map(Mapper::toResponse).toList();
-    }
-
-    public Epic getEntity(Long id) {
-        return epicRepo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Epic introuvable : " + id));
+    public List<EpicDto> lister(Long productBacklogId) {
+        return epicRepository.findByProductBacklogId(productBacklogId).stream()
+                .map(mapper::toEpicDto)
+                .toList();
     }
 
     @Transactional
-    public void delete(Long id) {
-        Epic epic = getEntity(id);
-        storyRepo.findByEpicId(id).forEach(s -> s.setEpic(null));
-        epicRepo.delete(epic);
+    public EpicDto modifier(Long id, EpicDto dto) {
+        Epic epic = epicRepository.findById(id).orElseThrow();
+        epic.setTitre(dto.getTitre());
+        epic.setDescription(dto.getDescription());
+        return mapper.toEpicDto(epicRepository.save(epic));
+    }
+
+    // Règles métier : l'Epic par défaut ne se supprime pas ;
+    // les User Stories d'un Epic supprimé passent dans l'Epic par défaut.
+    @Transactional
+    public void supprimer(Long id) {
+        epicRepository.findById(id)
+                .filter(epic -> !epic.isParDefaut())
+                .ifPresent(this::supprimerEtDeplacerStories);
+    }
+
+    private void supprimerEtDeplacerStories(Epic epic) {
+        Epic epicParDefaut = epicRepository
+                .findByProductBacklogIdAndParDefautTrue(epic.getProductBacklog().getId())
+                .orElseThrow();
+
+        List<UserStory> stories = userStoryRepository.findByEpicId(epic.getId());
+        stories.forEach(story -> story.setEpic(epicParDefaut));
+        userStoryRepository.saveAll(stories);
+
+        epicRepository.delete(epic);
     }
 }

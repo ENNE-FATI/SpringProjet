@@ -1,32 +1,79 @@
 package ma.gestion.gestionagile.mapper;
 
-import ma.gestion.gestionagile.dto.EpicResponse;
-import ma.gestion.gestionagile.dto.ProductBacklogResponse;
-import ma.gestion.gestionagile.dto.UserStoryResponse;
+import org.springframework.stereotype.Component;
+
+import ma.gestion.gestionagile.dto.EpicDto;
+import ma.gestion.gestionagile.dto.ProductBacklogDto;
+import ma.gestion.gestionagile.dto.UserStoryDto;
 import ma.gestion.gestionagile.entity.Epic;
 import ma.gestion.gestionagile.entity.ProductBacklog;
+import ma.gestion.gestionagile.entity.Projet;
 import ma.gestion.gestionagile.entity.UserStory;
 
-public final class Mapper {
+// Le mapper ne fait que convertir : aucune règle métier, aucun accès base.
+@Component
+public class Mapper {
 
-    private Mapper() {}
-
-    public static ProductBacklogResponse toResponse(ProductBacklog b) {
-        return new ProductBacklogResponse(b.getId(), b.getNom());
+    // ----- ProductBacklog -----
+    public ProductBacklogDto toBacklogDto(ProductBacklog backlog) {
+        return ProductBacklogDto.builder()
+                .id(backlog.getId())
+                .nom(backlog.getNom())
+                .projetId(backlog.getProjet().getId())
+                .build();
     }
 
-    public static EpicResponse toResponse(Epic e) {
-        return new EpicResponse(e.getId(), e.getTitre(), e.getDescription(),
-                e.getProductBacklog().getId());
+    public ProductBacklog toBacklog(ProductBacklogDto dto, Projet projet) {
+        return ProductBacklog.builder()
+                .nom(dto.getNom())
+                .projet(projet)
+                .build();
     }
 
-    public static UserStoryResponse toResponse(UserStory s) {
-        Epic e = s.getEpic();
-        return new UserStoryResponse(
-                s.getId(), s.getTitre(), s.getDescription(), s.getCriteresAcceptation(),
-                s.getPriorite(), s.getStatut(),
-                s.getProductBacklog().getId(),
-                e == null ? null : e.getId(),
-                e == null ? null : e.getTitre());
+    // ----- Epic -----
+    public EpicDto toEpicDto(Epic epic) {
+        return EpicDto.builder()
+                .id(epic.getId())
+                .titre(epic.getTitre())
+                .description(epic.getDescription())
+                .parDefaut(epic.isParDefaut())
+                .productBacklogId(epic.getProductBacklog().getId())
+                .build();
+    }
+
+    public Epic toEpic(EpicDto dto, ProductBacklog backlog) {
+        return Epic.builder()
+                .titre(dto.getTitre())
+                .description(dto.getDescription())
+                .parDefaut(false)
+                .productBacklog(backlog)
+                .build();
+    }
+
+    // ----- UserStory -----
+    public UserStoryDto toUserStoryDto(UserStory us) {
+        return UserStoryDto.builder()
+                .id(us.getId())
+                .titre(us.getTitre())
+                .description(us.getDescription())
+                .criteresAcceptation(us.getCriteresAcceptation())
+                .storyPoints(us.getStoryPoints())
+                .priorite(us.getPriorite())
+                .statut(us.getStatut())
+                .epicId(us.getEpic().getId())
+                .productBacklogId(us.getEpic().getProductBacklog().getId())
+                .build();
+    }
+
+    public UserStory toUserStory(UserStoryDto dto, Epic epic) {
+        return UserStory.builder()
+                .titre(dto.getTitre())
+                .description(dto.getDescription())
+                .criteresAcceptation(dto.getCriteresAcceptation())
+                .storyPoints(dto.getStoryPoints())
+                .priorite(dto.getPriorite())
+                .statut(dto.getStatut())
+                .epic(epic)
+                .build();
     }
 }
